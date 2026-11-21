@@ -1,5 +1,6 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using FluentResults;
 using WebServer.Extensions;
 using WebServer.Infrastructures.ResultError;
@@ -51,20 +52,44 @@ namespace WebServer.Infrastructures.Payments.CreatePayment
             {
                 if (response.StatusCode == System.Net.HttpStatusCode.OK)
                 {
-                    Dictionary<string, object> responseBody = (await response.Content.ReadFromJsonAsync<Dictionary<string, object>>(ct))!;
+                    var responseBody = await response.Content.ReadFromJsonAsync<Dictionary<string, JsonElement>>(ct);
+
+                    if (responseBody == null)
+                    {
+                        return Result.Fail("Response body kosong");
+                    }
 
                     string vaNumber = string.Empty;
                     string qrString = string.Empty;
-                    if (responseBody.ContainsKey("vaNumber"))
-                        vaNumber = (string)responseBody["vaNumber"];
-                    else
-                        qrString = (string)responseBody["qrString"];
+
+                    if (responseBody.TryGetValue("vaNumber", out var vaElement) && vaElement.ValueKind == JsonValueKind.String)
+                    {
+                        vaNumber = vaElement.GetString() ?? string.Empty;
+                    }
+
+                    if (responseBody.TryGetValue("qrString", out var qrElement) && qrElement.ValueKind == JsonValueKind.String)
+                    {
+                        qrString = qrElement.GetString() ?? string.Empty;
+                    }
+
+                    int amount = 0;
+                    if (responseBody.TryGetValue("amount", out var amt))
+                    {
+                        if (amt.ValueKind == JsonValueKind.String)
+                        {
+                            _ = int.TryParse(amt.GetString(), out amount);
+                        }
+                        else if (amt.ValueKind == JsonValueKind.Number)
+                        {
+                            amt.TryGetInt32(out amount);
+                        }
+                    }
 
                     return Result.Ok(new PaymentGatewayCreateResponse()
                     {
-                        MerchantCode = (string)responseBody["merchantCode"],
-                        Reference = (string)responseBody["reference"],
-                        Amount = (int)responseBody["amount"],
+                        MerchantCode = responseBody.TryGetValue("merchantCode", out var mc) ? mc.GetString() ?? string.Empty : string.Empty,
+                        Reference = responseBody.TryGetValue("reference", out var rf) ? rf.GetString() ?? string.Empty : string.Empty,
+                        Amount = amount,
                         VaNumber = vaNumber,
                         QrString = qrString
                     });
