@@ -45,7 +45,6 @@
 
 	<ItemGroup>
 	  <Folder Include="Features\Paymentso\DuitkuHook\" />
-	  <Folder Include="Features\Paymentso\StatusOrder\" />
 	  <Folder Include="Features\Poster\AddPoster\" />
 	  <Folder Include="Infrastructures\Data\Migrations\" />
 	</ItemGroup>

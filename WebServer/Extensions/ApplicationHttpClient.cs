@@ -10,6 +10,13 @@
                 configureClient.DefaultRequestHeaders.Add("Accept", "application/json");
             });
 
+            services.AddHttpClient(ConstantHttpName.BrevoEmail, configureClient =>
+            {
+                configureClient.BaseAddress = new Uri(configuration["ApplicationEmail:Brevo:BaseAddress"]!);
+                configureClient.DefaultRequestHeaders.Add("Accept", "application/json");
+                configureClient.DefaultRequestHeaders.Add("Api-Key", configuration["ApplicationEmail:Brevo:ApiKey"]);
+            });
+
             return services;
         }
     }
@@ -19,6 +26,7 @@
         public static class ConstantHttpName
         {
             public static string DuitkuPG { get; } = "duitku-payment-gateway";
+            public static string BrevoEmail { get; } = "brevo-email";
         }
     }
 }

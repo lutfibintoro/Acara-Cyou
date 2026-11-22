@@ -5,7 +5,9 @@ using FluentValidation;
 using Microsoft.AspNetCore.WebUtilities;
 using Scalar.AspNetCore;
 using WebServer.Extensions;
+using WebServer.Infrastructures.Notifications.SendTransactionalNotification;
 using WebServer.Infrastructures.Payments.CreatePayment;
+using WebServer.Shared.Notifications.SendTransactionalNotification;
 using WebServer.Shared.Payments.CreatePayment;
 
 namespace WebServer
@@ -34,6 +36,7 @@ namespace WebServer
 
             // sementara.
             builder.Services.AddSingleton<IPaymentGatewayCreate, DuitkuPaymentGatewayCreate>();
+            builder.Services.AddSingleton<INotificationSend, EmailNotificationSend>();
 
 
 
