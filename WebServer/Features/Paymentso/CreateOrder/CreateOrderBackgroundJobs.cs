@@ -106,6 +106,7 @@ namespace WebServer.Features.Paymentso.CreateOrder
                         paymentDetail.RowVersion++;
 
                         await dbContext.SaveChangesAsync();
+                        break;
                     }
                     catch (DbUpdateConcurrencyException)
                     {
