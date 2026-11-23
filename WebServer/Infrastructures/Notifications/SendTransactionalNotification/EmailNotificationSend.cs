@@ -20,7 +20,7 @@ namespace WebServer.Infrastructures.Notifications.SendTransactionalNotification
 
         public NotificationSendChannel NotificationSendChannel => NotificationSendChannel.Email;
 
-        public async Task<Result<NotificationSendResponse>> SendMessage(NotificationSendRequest request, CancellationToken ct)
+        public async Task<Result<NotificationSendResponse>> SendMessageAsync(NotificationSendRequest request, CancellationToken ct)
         {
             string apiKey = _configuration["ApplicationEmail:Brevo:ApiKey"]!;
             Dictionary<string, object> requestBody = [];
