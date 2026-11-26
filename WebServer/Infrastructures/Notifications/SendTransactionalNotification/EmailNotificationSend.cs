@@ -47,7 +47,7 @@ namespace WebServer.Infrastructures.Notifications.SendTransactionalNotification
                 }
 
                 string jsonStringResponse = await response.Content.ReadAsStringAsync(ct);
-                ThirdPartError<string> responseError = new("payment gateway", "duitku", $"{jsonStringResponse}", FluentValidation.Severity.Error);
+                ThirdPartError<string> responseError = new("email notification", "duitku", $"{jsonStringResponse}", FluentValidation.Severity.Error);
                 return Result.Fail<NotificationSendResponse>(responseError);
             }
         }
