@@ -142,7 +142,7 @@ namespace WebServer.Features.Paymentso.CreateOrder
                 CodePayment = paymentMethod.Code,
                 CustomerVaName = customerEmail.Split('@')[0],
                 ExpiredInMinute = paymentMethod.MaxExpiredInMinute,
-                CallbackUrl = $"{baseAddress}/api/duitku/hook"
+                CallbackUrl = $"{baseAddress}/api/payment/duitku-hook"
             };
 
             Result<PaymentGatewayCreateResponse> paymentGatewayCreateResult = await paymentGatewayCreate.CreatePaymentAsync(paymentGatewayCreateRequest, default);
