@@ -75,7 +75,7 @@ namespace WebServer.Features.Paymentso.CreateOrder
                     .Where(dbOrder => dbOrder.Id == orderId)
                     .FirstAsync();
 
-                if (order.Status == OrderStatus.Success)
+                if ((order.Status == OrderStatus.Success) || (order.Status == OrderStatus.Cancelled))
                     return;
 
                 Invoice invoice = await dbContext.Invoice

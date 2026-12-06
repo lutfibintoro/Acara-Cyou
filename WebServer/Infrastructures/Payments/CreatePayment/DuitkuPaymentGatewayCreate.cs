@@ -28,7 +28,7 @@ namespace WebServer.Infrastructures.Payments.CreatePayment
             string merchantCode = _configuration["PaymentGateway:DuitkuPG:MerchantCodeSandbox"]!;
             string apiKey = _configuration["PaymentGateway:DuitkuPG:ApiKeySandbox"]!;
 
-            string payloadSignature = $"{merchantCode}{request.OrderId}{request.Amount}";
+            string payloadSignature = $"{merchantCode}{request.OrderId}{request.Amount}{request.CustomerEmail}{request.CodePayment}";
             byte[] keyBytes = Encoding.UTF8.GetBytes(apiKey);
             byte[] payloadBytes = Encoding.UTF8.GetBytes(payloadSignature);
             byte[] hashBytes = HMACSHA256.HashData(keyBytes, payloadBytes);
@@ -46,6 +46,7 @@ namespace WebServer.Infrastructures.Payments.CreatePayment
             requestBody.Add("callbackUrl", request.CallbackUrl);
             requestBody.Add("signature", signature);
             requestBody.Add("expiryPeriod", request.ExpiredInMinute);
+            requestBody.Add("signatureVersion", "2");
 
             var client = _httpClientFactory.CreateClient(ApplicationHttpClient.ConstantHttpName.DuitkuPG);
             using (HttpResponseMessage response = await client.PostAsJsonAsync<Dictionary<string, object>>("/v2/inquiry", requestBody, ct))
