@@ -48,7 +48,7 @@
 			<MudMenu Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
 				<ActivatorContent>
 					<MudAvatar Class="cursor-pointer" Size="Size.Medium">
-						<MudImage Src=@_profilePictureUrl @onclick="@context.ToggleAsync" />
+						<MudImage Src="@_profilePictureUrl" @onclick="@context.ToggleAsync" />
 					</MudAvatar>
 				</ActivatorContent>
 				<ChildContent>
@@ -118,7 +118,6 @@
 		_navGroupExpanded = ExpandedGroup();
 		EventIdFromUrl();
 		Navigation.LocationChanged += OnLocationChanged;
-		StateHasChanged();
 
 		_profilePictureUrl = await LocalStorageService.GetItemAsync<string>("profileImageUrl") ?? "./assets/icon-192.png";
 		_refreshToken = await LocalStorageService.GetItemAsync<string>("refreshToken");
@@ -130,6 +129,29 @@
 			PaletteDark = _darkPalette,
 			LayoutProperties = new LayoutProperties()
 		};
+
+		StateHasChanged();
+	}
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (firstRender)
+		{
+			try
+			{
+				_profilePictureUrl = await LocalStorageService.GetItemAsync<string>("profileImageUrl") ?? "./assets/icon-192.png";
+				byte[] profileByte = await new HttpClient().GetByteArrayAsync(_profilePictureUrl);
+				_profilePictureUrl = $"data:;base64,{Convert.ToBase64String(profileByte)}";
+			}
+			catch
+			{
+				_profilePictureUrl = "./assets/icon-192.png";
+			}
+			finally
+			{
+				StateHasChanged();
+			}
+		}
 	}
 
 	private readonly PaletteLight _lightPalette = new()
