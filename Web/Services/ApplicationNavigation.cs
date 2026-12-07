@@ -8,9 +8,10 @@ namespace Web.Services
         private readonly NavigationManager _navigation;
         private readonly string _ladingPageBaseAddress = "http://localhost:7116" /*"https://acara.cyou"*/;
 
-        public ApplicationNavigation(NavigationManager navigation)
+        public ApplicationNavigation(NavigationManager navigation, IConfiguration configuration)
         {
             _navigation = navigation;
+            _ladingPageBaseAddress = configuration["LadingBaseUrl"]!;
         }
 
         public void NavigateToNotFound() => _navigation.NavigateTo("/not-found");

@@ -2,7 +2,6 @@ using Blazored.LocalStorage;
 using Formaze.Blazor.Mudblazor.Tools;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
-using MudBlazor;
 using MudBlazor.Services;
 using TextCopy;
 using Web.Components;
@@ -29,8 +28,7 @@ namespace Web
             // backend
             builder.Services.AddHttpClient("backend", client =>
             {
-                //client.BaseAddress = new Uri("https://acara.cyou.somee.com");
-                client.BaseAddress = new Uri("http://localhost:8081");
+                client.BaseAddress = new Uri(builder.Configuration["BackendBaseUrl"]!);
                 client.DefaultRequestHeaders.Add("Accept", "application/json");
             });
             
