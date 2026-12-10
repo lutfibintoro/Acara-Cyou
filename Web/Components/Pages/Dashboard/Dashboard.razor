@@ -1,7 +1,6 @@
 ﻿@page "/dashboard"
 @layout DashboardLayout
 @inject IApplicationNavigation AppNav
-@inject IHttpClientFactory HttpClientFactory
 @inject ILocalStorageService LocalStorageService
 @inject IHttpClientFactory HttpClientFactory
 @inject NavigationManager Navigation
@@ -9,179 +8,267 @@
 
 <MudPaper Width="100%" Square="true" Outlined="false" Elevation="0" Class="shades transparent py-15">
 	<MudContainer MaxWidth="MaxWidth.ExtraLarge">
-		<div class="event-dashboard">
-			@* ---------- STAT CARDS ---------- *@
-			<section class="stats-grid">
-				<div class="stat-card revenue">
-					<div class="stat-icon">💰</div>
-					<div class="stat-info">
-						<span class="stat-label">Total Pendapatan Bersih</span>
-						<span class="stat-value">@FormatCurrency(_dashboard.TotalNetRevenue)</span>
-					</div>
-				</div>
-
-				<div class="stat-card success">
-					<div class="stat-icon">✅</div>
-					<div class="stat-info">
-						<span class="stat-label">Pesanan Sukses</span>
-						<span class="stat-value">@_dashboard.TotalSuccessOrder.ToString("N0")</span>
-					</div>
-				</div>
-
-				<div class="stat-card pending">
-					<div class="stat-icon">⏳</div>
-					<div class="stat-info">
-						<span class="stat-label">Pesanan Pending</span>
-						<span class="stat-value">@_dashboard.TotalPendingOrder.ToString("N0")</span>
-					</div>
-				</div>
-
-				<div class="stat-card total">
-					<div class="stat-icon">📊</div>
-					<div class="stat-info">
-						<span class="stat-label">Total Pesanan</span>
-						<span class="stat-value">@((_dashboard.TotalSuccessOrder + _dashboard.TotalPendingOrder).ToString("N0"))</span>
-					</div>
-				</div>
-			</section>
-
-			@* ---------- MAIN CONTENT GRID ---------- *@
-			<div class="content-grid">
-				@* ---- TICKETS ---- *@
-				<section class="panel">
-					<div class="panel-header">
-						<h2>Tiket</h2>
-						<span class="panel-subtitle">@_dashboard.Tickets.Count kategori</span>
-					</div>
-
-					@if (_dashboard.Tickets.Any())
-					{
-						<div class="ticket-list">
-							@foreach (var ticket in _dashboard.Tickets)
-							{
-								var percent = ticket.Quota > 0 ? (ticket.BookedQuota * 100.0 / ticket.Quota) : 0;
-								var percentRounded = Math.Min(100, Math.Round(percent, 1));
-								<div class="ticket-item">
-									<div class="ticket-head">
-										<span class="ticket-name">@ticket.Category</span>
-										<span class="ticket-count">
-											<strong>@ticket.BookedQuota</strong> / @ticket.Quota
-										</span>
-									</div>
-									<div class="progress-bar">
-										<div class="progress-fill @GetProgressClass(percentRounded)"
-											 style="width: @(percentRounded.ToString(CultureInfo.InvariantCulture))%"></div>
-									</div>
-									<div class="ticket-meta">
-										<span>@percentRounded.ToString("0.#")% terjual</span>
-										<span>@(ticket.Quota - ticket.BookedQuota) tersisa</span>
-									</div>
-								</div>
-							}
-						</div>
-					}
-					else
-					{
-						<p class="empty-state">Belum ada kategori tiket.</p>
-					}
-				</section>
-
-				@* ---- CHART / DAILY REGISTRATION ---- *@
-				<section class="panel">
-					<div class="panel-header">
-						<h2>Registrasi Harian</h2>
-						<span class="panel-subtitle">10 hari terakhir</span>
-					</div>
-
-					@if (_dashboard.DailySuccessRegistrations.Any())
-					{
-						var maxVal = Math.Max(1, _dashboard.DailySuccessRegistrations.Max(d => d.TotalSuccess));
-						<div class="chart">
-							@foreach (var day in _dashboard.DailySuccessRegistrations)
-							{
-								var height = maxVal > 0 ? (day.TotalSuccess * 100.0 / maxVal) : 0;
-								var heightRounded = Math.Round(height, 1);
-								<div class="chart-col" title="@day.Date: @day.TotalSuccess registrasi">
-									<div class="chart-value">@day.TotalSuccess</div>
-									<div class="chart-bar-wrap">
-										<div class="chart-bar" style="height: @(Math.Max(2, heightRounded).ToString(CultureInfo.InvariantCulture))%"></div>
-									</div>
-									<div class="chart-label">@FormatShortDate(day.Date)</div>
-								</div>
-							}
-						</div>
-					}
-					else
-					{
-						<p class="empty-state">Belum ada data registrasi.</p>
-					}
-				</section>
-			</div>
-
-			@* ---------- BANK INFO ---------- *@
-			@if (!string.IsNullOrWhiteSpace(_event.BankAccountNumber) || !string.IsNullOrWhiteSpace(_event.BankAccountName))
+		<MudPaper Elevation="1" Class="pa-4 mb-4">
+			@if (_eventLoading)
 			{
-				<section class="panel bank-panel">
-					<div class="panel-header">
-						<h2>Rekening Pembayaran</h2>
-					</div>
-					<div class="bank-grid">
-						<div class="bank-item">
-							<span class="bank-label">No. Rekening</span>
-							<span class="bank-value mono">@_event.BankAccountNumber</span>
-						</div>
-						<div class="bank-item">
-							<span class="bank-label">Atas Nama</span>
-							<span class="bank-value">@_event.BankAccountName</span>
-						</div>
-					</div>
-				</section>
+				<MudGrid>
+					<MudItem xs="12" sm="3" md="2"><MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="160px" /></MudItem>
+					<MudItem xs="12" sm="9" md="10">
+						<MudSkeleton Width="50%" Height="40px" />
+						<MudSkeleton Width="90%" />
+						<MudSkeleton Width="70%" />
+					</MudItem>
+				</MudGrid>
 			}
-
-			@* ---------- HEADER ---------- *@
-			<header class="hero">
-				@if (_event.Posters.Any())
-				{
-					<div class="poster-gallery">
-						@foreach (var poster in _event.Posters.Take(5))
+			else if (_event is null)
+			{
+				<MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+					Gagal memuat data event.
+					<MudButton Variant="Variant.Text" Color="Color.Error" OnClick="LoadAsync">Coba lagi</MudButton>
+				</MudAlert>
+			}
+			else
+			{
+				<MudGrid Spacing="3">
+					<MudItem xs="12" sm="4" md="2">
+						@if (_event.Posters.Count > 0 && !string.IsNullOrWhiteSpace(_event.Posters[0].FullPathUrl))
 						{
-							if (!string.IsNullOrWhiteSpace(poster.FullPathUrl))
-							{
-								<img src="@poster.FullPathUrl" alt="@_event.Title" class="poster-img" loading="lazy" />
-							}
+							<MudCarousel TData="object" ShowArrows="false" ShowBullets="false" EnableSwipeGesture="true" AutoCycle="true" Style="aspect-ratio: 3/4; width: 100%;">
+								@foreach (Poster poster in _event.Posters)
+								{
+									<MudCarouselItem>
+										<MudImage Src="@poster.FullPathUrl" Alt="@_event.Title" ObjectFit="ObjectFit.Cover"
+												  Fluid="true" Elevation="2" Class="rounded-lg" Style="aspect-ratio:3/4;width:100%;" />
+									</MudCarouselItem>
+								}
+							</MudCarousel>
 						}
-					</div>
+						else
+						{
+							<MudPaper Outlined="true" Class="d-flex align-center justify-center rounded-lg" Style="aspect-ratio:3/4;width:100%;">
+								<MudIcon Icon="@Icons.Material.Filled.Image" Color="Color.Default" Size="Size.Large" />
+							</MudPaper>
+						}
+					</MudItem>
+
+					<MudItem xs="12" sm="8" md="10">
+						<MudStack Spacing="2">
+							<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start" Wrap="Wrap.Wrap">
+								<MudText Typo="Typo.h4">@_event.Title</MudText>
+								@if (_event.IsRegistrationOpen)
+								{
+									<MudChip T="string" Color="Color.Success" Variant="Variant.Filled" Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Medium">Pendaftaran Dibuka</MudChip>
+								}
+								else
+								{
+									<MudChip T="string" Color="Color.Error" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Lock" Size="Size.Medium">Pendaftaran Ditutup</MudChip>
+								}
+							</MudStack>
+
+							<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+								<MudIcon Icon="@Icons.Material.Filled.Event" Size="Size.Small" Color="Color.Secondary" />
+								<MudText Typo="Typo.body2" Color="Color.Secondary">
+									Buka: @FormatDate(_event.OpenRegistrationDate) &nbsp;•&nbsp; Tutup: @FormatDate(_event.CloseRegistrationDate)
+								</MudText>
+							</MudStack>
+
+							<MudText Typo="Typo.body1">@((MarkupString)(_event.Description ?? ""))</MudText>
+						</MudStack>
+					</MudItem>
+				</MudGrid>
+			}
+		</MudPaper>
+
+		<MudGrid Spacing="3" Class="mb-4">
+			@if (_dashLoading)
+			{
+				@for (var i = 0; i < 4; i++)
+				{
+					<MudItem xs="6" md="3"><MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="110px" /></MudItem>
 				}
+			}
+			else if (_dashboard is null)
+			{
+				<MudItem xs="12">
+					<MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+						Gagal memuat data dashboard.
+						<MudButton Variant="Variant.Text" Color="Color.Error" OnClick="LoadAsync">Coba lagi</MudButton>
+					</MudAlert>
+				</MudItem>
+			}
+			else
+			{
+				<MudItem xs="6" md="3">
+					<MudPaper Elevation="1" Class="pa-4 d-flex flex-column gap-1" Style="height:100%;">
+						<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+							<MudIcon Icon="@Icons.Material.Filled.Payments" Color="Color.Primary" />
+							<MudText Typo="Typo.caption" Color="Color.Secondary">Pendapatan Bersih</MudText>
+						</MudStack>
+						<MudText Typo="Typo.h5" Color="Color.Primary"><b>@_dashboard.TotalNetRevenue.ToString("C0", _id)</b></MudText>
+					</MudPaper>
+				</MudItem>
+				<MudItem xs="6" md="3">
+					<MudPaper Elevation="1" Class="pa-4 d-flex flex-column gap-1" Style="height:100%;">
+						<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+							<MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
+							<MudText Typo="Typo.caption" Color="Color.Secondary">Order Sukses</MudText>
+						</MudStack>
+						<MudText Typo="Typo.h5" Color="Color.Success"><b>@_dashboard.TotalSuccessOrder.ToString("N0", _id)</b></MudText>
+					</MudPaper>
+				</MudItem>
+				<MudItem xs="6" md="3">
+					<MudPaper Elevation="1" Class="pa-4 d-flex flex-column gap-1" Style="height:100%;">
+						<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+							<MudIcon Icon="@Icons.Material.Filled.HourglassTop" Color="Color.Warning" />
+							<MudText Typo="Typo.caption" Color="Color.Secondary">Order Pending</MudText>
+						</MudStack>
+						<MudText Typo="Typo.h5" Color="Color.Warning"><b>@_dashboard.TotalPendingOrder.ToString("N0", _id)</b></MudText>
+						@if (_dashboard.TotalPendingOrder > 0)
+						{
+							<MudText Typo="Typo.caption" Color="Color.Warning">Perlu diverifikasi</MudText>
+						}
+					</MudPaper>
+				</MudItem>
+				<MudItem xs="6" md="3">
+					<MudPaper Elevation="1" Class="pa-4 d-flex flex-column gap-1" Style="height:100%;">
+						<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+							<MudIcon Icon="@Icons.Material.Filled.ConfirmationNumber" Color="Color.Info" />
+							<MudText Typo="Typo.caption" Color="Color.Secondary">Tiket Terjual</MudText>
+						</MudStack>
+						<MudText Typo="Typo.h5" Color="Color.Info"><b>@TotalBooked / @TotalQuota</b></MudText>
+						<MudProgressLinear Value="@OverallPercent" Color="Color.Info" Rounded="true" Size="Size.Small" />
+					</MudPaper>
+				</MudItem>
+			}
+		</MudGrid>
 
-				<div class="hero-content">
-					<div class="hero-top">
-						<span class="status-badge @(_event.IsRegistrationOpen ? "open" : "closed")">
-							<span class="dot"></span>
-							@(_event.IsRegistrationOpen ? "Pendaftaran Dibuka" : "Pendaftaran Ditutup")
-						</span>
-					</div>
-
-					<h1 class="event-title">@_event.Title</h1>
-
-					@if (!string.IsNullOrWhiteSpace(_event.Description))
+		<MudGrid Spacing="3" Class="mb-4">
+			<MudItem xs="12" md="7" Class="order-2 order-md-1">
+				<MudPaper Elevation="1" Class="pa-4" Style="height:100%;">
+					<MudText Typo="Typo.h6" Class="mb-2">Pendaftaran Sukses 10 Hari Terakhir</MudText>
+					@if (_dashLoading)
 					{
-						<p class="event-desc">@((MarkupString)_event.Description)</p>
+						<MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="300px" />
 					}
+					else if (_dashboard is null)
+					{
+						<MudText Color="Color.Secondary">Data tidak tersedia.</MudText>
+					}
+					else if (_dashboard.DailySuccessRegistrations.Sum(x => x.TotalSuccess) == 0)
+					{
+						<MudStack AlignItems="AlignItems.Center" Class="pa-8">
+							<MudIcon Icon="@Icons.Material.Filled.QueryStats" Size="Size.Large" Color="Color.Default" />
+							<MudText Color="Color.Secondary">Belum ada pendaftaran.</MudText>
+						</MudStack>
+					}
+					else
+					{
+						<MudChart T="double"
+								  ChartType="ChartType.Line"
+								  ChartSeries="_series"
+								  XAxisLabels="_labels"
+								  Width="100%" Height="300px" />
+					}
+				</MudPaper>
+			</MudItem>
 
-					<div class="period-info">
-						<div class="period-item">
-							<span class="label">Buka</span>
-							<span class="value">@FormatDate(_event.OpenRegistrationDate)</span>
-						</div>
-						<div class="period-divider"></div>
-						<div class="period-item">
-							<span class="label">Tutup</span>
-							<span class="value">@FormatDate(_event.CloseRegistrationDate)</span>
-						</div>
-					</div>
-				</div>
-			</header>
-		</div>
+			<MudItem xs="12" md="5" Class="order-1 order-md-2">
+				<MudPaper Elevation="1" Class="pa-4" Style="height:100%;">
+					<MudText Typo="Typo.h6" Class="mb-3">Kuota Tiket</MudText>
+					@if (_dashLoading)
+					{
+						<MudSkeleton Width="100%" Height="40px" />
+						<MudSkeleton Width="100%" Height="40px" />
+						<MudSkeleton Width="100%" Height="40px" />
+					}
+					else if (_dashboard is null || _dashboard.Tickets.Count == 0)
+					{
+						<MudText Color="Color.Secondary">Belum ada kategori tiket.</MudText>
+					}
+					else
+					{
+						<MudStack Spacing="3">
+							@foreach (var t in _dashboard.Tickets)
+							{
+								var pct = t.Quota > 0 ? (double)t.BookedQuota / t.Quota * 100 : 0;
+								var color = pct >= 100 ? Color.Error : pct >= 90 ? Color.Error : pct >= 70 ? Color.Warning : Color.Success;
+								<div>
+									<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+										<MudText Typo="Typo.subtitle2">@t.Category</MudText>
+										<MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+											@if (t.Quota > 0 && t.BookedQuota >= t.Quota)
+											{
+												<MudChip T="string" Color="Color.Error" Size="Size.Small" Variant="Variant.Filled">Habis</MudChip>
+											}
+											<MudText Typo="Typo.body2" Color="Color.Secondary">@t.BookedQuota / @t.Quota (@pct.ToString("0")%)</MudText>
+										</MudStack>
+									</MudStack>
+									<MudProgressLinear Value="@pct" Color="@color" Rounded="true" Size="Size.Medium" Class="mt-1" />
+								</div>
+							}
+						</MudStack>
+					}
+				</MudPaper>
+			</MudItem>
+		</MudGrid>
+
+		@if (!_eventLoading && _event is not null)
+		{
+			<MudGrid Spacing="3">
+				<MudItem xs="12" md="5">
+					<MudPaper Elevation="1" Class="pa-4" Style="height:100%;">
+						<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-2">
+							<MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="Color.Primary" />
+							<MudText Typo="Typo.h6">Rekening Pencairan</MudText>
+						</MudStack>
+						<MudDivider Class="mb-3" />
+						<MudStack Spacing="1">
+							<MudText Typo="Typo.caption" Color="Color.Secondary">Atas Nama</MudText>
+							<MudText Typo="Typo.subtitle1">@(string.IsNullOrWhiteSpace(_event.BankAccountName) ? "-" : _event.BankAccountName)</MudText>
+							<MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">Nomor Rekening</MudText>
+							<MudText Typo="Typo.h6">@(string.IsNullOrWhiteSpace(_event.BankAccountNumber) ? "-" : _event.BankAccountNumber)</MudText>
+						</MudStack>
+
+						@if (!string.IsNullOrWhiteSpace(_event.FormTemplate))
+						{
+							<MudExpansionPanels Class="mt-4" Elevation="0" Outlined="true">
+								<MudExpansionPanel Text="Template Form">
+									<MudText Typo="Typo.body2" Style="white-space:pre-wrap;word-break:break-word;">@_event.FormTemplate</MudText>
+								</MudExpansionPanel>
+							</MudExpansionPanels>
+						}
+					</MudPaper>
+				</MudItem>
+
+				<MudItem xs="12" md="7">
+					<MudPaper Elevation="1" Class="pa-4" Style="height:100%;">
+						<MudText Typo="Typo.h6" Class="mb-2">Galeri Poster</MudText>
+						@if (_event.Posters.Count == 0)
+						{
+							<MudText Color="Color.Secondary">Belum ada poster.</MudText>
+						}
+						else
+						{
+							<MudCarousel TData="object" Class="mud-width-full" Style="height:360px;" ShowArrows="true" ShowBullets="true" AutoCycle="true">
+								@foreach (var p in _event.Posters)
+								{
+									<MudCarouselItem>
+										<div class="d-flex justify-center align-center" style="height:100%;">
+											<MudImage Src="@p.FullPathUrl" Alt="@($"Poster {_event.Title}")" ObjectFit="ObjectFit.Contain" Style="max-height:100%;max-width:100%;" />
+										</div>
+									</MudCarouselItem>
+								}
+							</MudCarousel>
+						}
+					</MudPaper>
+				</MudItem>
+			</MudGrid>
+		}
+
+		<MudStack Row="true" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Class="mt-4">
+			<MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync"
+					   Disabled="@(_eventLoading || _dashLoading)">Muat Ulang</MudButton>
+		</MudStack>
 	</MudContainer>
 </MudPaper>
 
@@ -197,12 +284,7 @@
 	private DateTime _jwtExpiredTime = DateTime.MinValue + TimeSpan.FromHours(1);
 	private bool _loading = true;
 
-	private EventDetail _event = new();
-	private EventDashboard _dashboard = new();
-
-	private string[] _chartLabels = Array.Empty<string>();
-	private List<ChartSeries<double>> _chartSeries = [];
-	private LineChartOptions _chartOptions = new();
+	protected override async Task OnParametersSetAsync() => await LoadAsync();
 
 	protected override async Task OnInitializedAsync()
 	{
@@ -210,8 +292,6 @@
 
 		if (string.IsNullOrEmpty(EventId) || string.IsNullOrWhiteSpace(EventId))
 			AppNav.NavigateToPage();
-
-		await AsignVariable();
 	}
 
 	protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -235,90 +315,93 @@
 		}
 	}
 
-	#region custom deepseek helper page
-	private static string FormatDate(DateTime? dt) =>
-		dt.HasValue ? dt.Value.ToLocalTime().ToString("dd MMM yyyy, HH:mm", new CultureInfo("id-ID")) : "-";
+	#region perplexity logic
+	private const string ClientName = "backend";
+	private static readonly CultureInfo _id = new("id-ID");
 
-	private static string FormatShortDate(string? raw)
-	{
-		if (string.IsNullOrWhiteSpace(raw)) return "";
-		if (DateTime.TryParse(raw, out var dt))
-			return dt.ToString("dd MMM", new CultureInfo("id-ID"));
-		return raw;
-	}
+	private EventDetail? _event;
+	private EventDashboard? _dashboard;
+	private bool _eventLoading = true;
+	private bool _dashLoading = true;
 
-	private static string FormatCurrency(decimal value) =>
-		string.Format(new CultureInfo("id-ID"), "Rp {0:N0}", value);
+	private List<ChartSeries<double>> _series = new();
+	private string[] _labels = Array.Empty<string>();
 
-	private static string GetProgressClass(double percent) =>
-		percent >= 90 ? "critical" : percent >= 60 ? "warning" : "normal";
-	#endregion
+	private int TotalQuota => _dashboard?.Tickets.Sum(t => t.Quota) ?? 0;
+	private int TotalBooked => _dashboard?.Tickets.Sum(t => t.BookedQuota) ?? 0;
+	private double OverallPercent => TotalQuota > 0 ? (double)TotalBooked / TotalQuota * 100 : 0;
 
-	#region init variable
-	private async Task AsignVariable()
+	private async Task LoadAsync()
 	{
 		_loading = true;
+		_eventLoading = true;
+		_dashLoading = true;
+		StateHasChanged();
+
+		await LoadEventAsync();
+		await LoadDashboardAsync();
+		_loading = false;
+	}
+
+	private async Task LoadEventAsync()
+	{
 		try
 		{
 			string? jwt = await LocalStorageService.GetItemAsync<string>("jwt");
-			var client = HttpClientFactory.CreateClient("backend");
-			client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
+			var http = HttpClientFactory.CreateClient(ClientName);
+			http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
+			_event = await http.GetFromJsonAsync<EventDetail>($"api/event/{EventId}");
+		}
+		catch { _event = null; }
+		finally { _eventLoading = false; StateHasChanged(); }
+	}
 
-			EventDetail? eventTask = await client.GetFromJsonAsync<EventDetail>($"/api/event/{EventId}");
+	private async Task LoadDashboardAsync()
+	{
+		try
+		{
+			string? jwt = await LocalStorageService.GetItemAsync<string>("jwt");
+			var http = HttpClientFactory.CreateClient(ClientName);
+			http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
 
-			using (HttpResponseMessage response = await client.GetAsync($"/api/event/{EventId}/dashboard"))
+			using (HttpResponseMessage response = await http.GetAsync($"/api/event/{EventId}/dashboard"))
 			{
 				if (response.StatusCode == System.Net.HttpStatusCode.OK)
 				{
 					EventDashboard? dashboardTask = await response.Content.ReadFromJsonAsync<EventDashboard>();
 					_dashboard = dashboardTask!;
 				}
-				else if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+				else
 				{
 					AppNav.NavigateToPage();
 					return;
 				}
 			}
 
-			_event = eventTask!;
-
-			BuildChart();
-		}
-		catch (Exception ex)
-		{
-			Snackbar.Add($"Gagal memuat dashboard: {ex.Message}", Severity.Error);
-		}
-		finally
-		{
-			_loading = false;
-		}
-	}
-
-	private void BuildChart()
-	{
-		if (_dashboard == null) return;
-
-		_chartLabels = _dashboard.DailySuccessRegistrations
-			.Select(d => d.Date ?? "")
-			.ToArray();
-
-		_chartSeries = new List<ChartSeries<double>>()
-		{
-			new ChartSeries<double>()
+			if (_dashboard is not null)
 			{
-				Name = "Pendaftaran Sukses",
-				Data = _dashboard.DailySuccessRegistrations
-					.Select(d => (double)d.TotalSuccess)
-					.ToArray()
+				var daily = _dashboard.DailySuccessRegistrations;
+				_labels = daily.Select(d => FormatShortDate(d.Date)).ToArray();
+				_series = new List<ChartSeries<double>>
+				{
+					new() { Name = "Pendaftaran Sukses", Data = daily.Select(d => (double)d.TotalSuccess).ToArray() }
+				};
 			}
-		};
-
-		_chartOptions = new LineChartOptions
-		{
-			YAxisTicks = 5,
-			LineStrokeWidth = 3
-		};
+		}
+		catch { _dashboard = null; }
+		finally { _dashLoading = false; StateHasChanged(); }
 	}
+
+	private static string FormatDate(DateTime? value)
+	{
+		if (value is null) return "-";
+		var dt = value.Value.Kind == DateTimeKind.Utc ? value.Value.ToLocalTime() : value.Value;
+		return dt.ToString("dd MMM yyyy, HH:mm", _id);
+	}
+
+	private static string FormatShortDate(string? raw)
+		=> DateTime.TryParse(raw, _id, DateTimeStyles.None, out var d) ? d.ToString("dd MMM", _id) : raw ?? "-";
+
 	#endregion
 
 	#region support class or record
