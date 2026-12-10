@@ -22,8 +22,6 @@ namespace WebServer.Features.TicketSlice.GetTickets
             Infrastructures.Data.Entities.Event? myEvent = await _dbContext.Event
                 .AsNoTracking()
                 .Where(dbEvent => dbEvent.Id == request.EventId)
-                .Where(dbEvent => dbEvent.IsDeleted == false)
-                .Where(dbEvent => dbEvent.IsRegistrationOpen == true)
                 .Include(dbEvent => dbEvent.TicketCategorys)
                 .FirstOrDefaultAsync(cancellationToken);
 

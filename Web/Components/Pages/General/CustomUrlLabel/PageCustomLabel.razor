@@ -234,6 +234,7 @@
 			if (response.StatusCode != System.Net.HttpStatusCode.OK)
 			{
 				Tickets = [];
+				_loading = false;
 				return;
 			}
 			Tickets = (await response.Content.ReadFromJsonAsync<List<EventTicket>>())!;
