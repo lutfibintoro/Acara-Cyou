@@ -3,6 +3,7 @@
 @inject IApplicationNavigation AppNav
 @inject IHttpClientFactory HttpClientFactory
 @inject ILocalStorageService LocalStorageService
+@inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
 <PageTitle>Event - List</PageTitle>
@@ -98,6 +99,40 @@
 			</MudCard>
 			<MudCard Style="width: 100%">
 				<MudCardContent>
+					<MudText Typo="Typo.h6">Pesan</MudText>
+					<MudText Typo="Typo.body2">tulis pesan untuk peserta yang baru menyelesaikan pendaftaran disini</MudText>
+					<RichTextEditor @bind-Content="_newEvent.AfterBuyDescription" ToolbarOptions="ToolbarOptions.FullToolbarOptions" Placeholder="...text here" />
+				</MudCardContent>
+			</MudCard>
+			<MudCard Style="width: 100%">
+				<MudCardContent>
+					<MudText Typo="Typo.h6">Akses Pendaftaran</MudText>
+					<MudText Typo="Typo.body2">buka atau tutup pendaftaran untuk event ini</MudText>
+					<MudSwitch @bind-Value="_newEvent.IsRegistrationOpen" ThumbIcon="@(_newEvent.IsRegistrationOpen == true ? Icons.Material.Filled.Done : Icons.Material.Filled.Close)" ThumbIconColor="@(_newEvent.IsRegistrationOpen == true ? Color.Success : Color.Error)">
+						@(_newEvent.IsRegistrationOpen ? "pendaftaran dibuka" : "pendaftaran ditutup")
+					</MudSwitch>
+				</MudCardContent>
+			</MudCard>
+			<MudCard Style="width: 100%">
+				<MudCardContent>
+					<MudText Typo="Typo.h6">Tanggal Buka</MudText>
+					<MudText Typo="Typo.body2">atur tanggal pendaftaran mulai dibuka (tidak boleh lebih besar dari tanggal tutup)</MudText>
+					<MudDatePicker @bind-Date="_newDateOpenRegistration"
+								   AdditionalDateClassesFunc="@((DateTime dt)=>((int)dt.DayOfWeek == 0 ? "red-text text-accent-3" : ""))" />
+					<MudTimePicker @bind-Time="_newTimeOpenRegistration" />
+				</MudCardContent>
+			</MudCard>
+			<MudCard Style="width: 100%">
+				<MudCardContent>
+					<MudText Typo="Typo.h6">Tanggal Tutup</MudText>
+					<MudText Typo="Typo.body2">atur tanggal pendaftaran mulai ditutup (tidak boleh lebih kecil dari tanggal buka)</MudText>
+					<MudDatePicker @bind-Date="_newDateCloseRegistration"
+								   AdditionalDateClassesFunc="@((DateTime dt)=>((int)dt.DayOfWeek == 0 ? "red-text text-accent-3" : ""))" />
+					<MudTimePicker @bind-Time="_newTimeCloseRegistration" />
+				</MudCardContent>
+			</MudCard>
+			<MudCard Style="width: 100%">
+				<MudCardContent>
 					<MudText Typo="Typo.h6">Upload Poster</MudText>
 					<MudText Typo="Typo.body2">maksimal 5 gambar dan 5MB per gambar</MudText>
 					<MudFileUpload T="IBrowserFile" FilesChanged="AddPoster" DragAndDrop="true" Accept=".png, .jpeg, .jpg, .webp" MaxFileSize="(1024 * 1024) * 5">
@@ -176,18 +211,39 @@
 			</MudCard>
 			<MudCard Style="width: 100%">
 				<MudCardContent>
-					<MudText Typo="Typo.h6">Update Poster</MudText>
-					<MudText Typo="Typo.body2">maksimal 5 gambar dan 5MB per gambar</MudText>
-					<MudFileUpload T="IBrowserFile" FilesChanged="EditEventAddPoster" DragAndDrop="true" Accept=".png, .jpeg, .jpg, .webp" MaxFileSize="(1024 * 1024) * 5">
-						<SelectedTemplate>
-						</SelectedTemplate>
-					</MudFileUpload>
-					<MudChipSet Size="Size.Small" T="string" AllClosable="true" OnClose="@((chip) => EditEventRemovePoster(chip.Value))">
-						@foreach (var file in _editEventPosterFiles)
-						{
-							<MudChip T=string Size="Size.Small" Value="file.Name" />
-						}
-					</MudChipSet>
+					<MudStack Row="true" Justify="Justify.FlexStart" AlignItems="AlignItems.Center">
+						<MudText Typo="Typo.h6">Update Poster</MudText>
+						<MudSwitch T="bool"
+								   Value="@_enableEditPoster"
+								   ValueChanged="EnableEditPosterChangeAsync"
+								   Color="Color.Primary">
+						</MudSwitch>
+					</MudStack>
+					@if (_enableEditPoster)
+					{
+						<MudText Typo="Typo.body2">maksimal 5 gambar dan 5MB per gambar</MudText>
+						<MudFileUpload T="IBrowserFile" FilesChanged="EditEventAddPoster" DragAndDrop="true" Accept=".png, .jpeg, .jpg, .webp" MaxFileSize="(1024 * 1024) * 5">
+							<SelectedTemplate>
+							</SelectedTemplate>
+						</MudFileUpload>
+						<MudChipSet Size="Size.Small" T="string" AllClosable="true" OnClose="@((chip) => EditEventRemovePoster(chip.Value))">
+							@foreach (var file in _editEventPosterFiles)
+							{
+								<MudChip T=string Size="Size.Small" Value="file.Name" />
+							}
+						</MudChipSet>
+					}
+					else
+					{
+						<MudStack Row="true" Justify="Justify.FlexStart" AlignItems="AlignItems.Center" Class="overflow-x-auto" Spacing="2">
+							@foreach (PosterDetail posterDetail in _eventDetail.Posters)
+							{
+								<MudTooltip Text="@posterDetail.MimeType">
+									<MudImage Src="@posterDetail.FullPathUrl" Height="120" Elevation="25" Class="rounded-lg" />
+								</MudTooltip>
+							}
+						</MudStack>
+					}
 				</MudCardContent>
 			</MudCard>
 		</MudStack>
@@ -252,6 +308,7 @@
 
 	#region edit event
 	private bool _editDialogOpen = false;
+	private bool _enableEditPoster = false;
 	private readonly DialogOptions _editDialogOption = new();
 	private List<IBrowserFile> _editEventPosterFiles = [];
 	private EventDetail _eventDetail = new();
@@ -259,6 +316,12 @@
 	private DateTime? _dateOpenRegistration = DateTime.UtcNow;
 	private TimeSpan? _timeCloseRegistration = new TimeSpan(00, 00, 00);
 	private DateTime? _dateCloseRegistration = DateTime.UtcNow;
+
+	private async Task EnableEditPosterChangeAsync(bool value)
+	{
+		_enableEditPoster = value;
+		_editEventPosterFiles.Clear();
+	}
 
 	private void EditEventRemovePoster(string? fileName)
 	{
@@ -282,11 +345,12 @@
 	private async Task EventEdit(string eventId)
 	{
 		_overlayVisible = true;
+		_enableEditPoster = false;
 		string? jwt = await LocalStorageService.GetItemAsync<string>("jwt");
 		var client = HttpClientFactory.CreateClient("backend");
 		client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
 
-		_editEventPosterFiles = [];
+		_editEventPosterFiles.Clear();
 		_eventDetail = await client.GetFromJsonAsync<EventDetail>($"/api/event/{eventId}") ?? new EventDetail();
 		_dateOpenRegistration = _eventDetail.OpenRegistrationDate;
 		_timeOpenRegistration = _dateOpenRegistration.Value.TimeOfDay;
@@ -297,8 +361,67 @@
 		_overlayVisible = false;
 	}
 
+	private async Task SubmitEventEditNoPosterAsync(string eventId)
+	{
+		_overlayVisible = true;
+
+		HttpClient client = HttpClientFactory.CreateClient("backend");
+		string? jwt = await LocalStorageService.GetItemAsync<string>("jwt");
+		client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
+		client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+		byte[] byteTeksDescription = Encoding.UTF8.GetBytes(_eventDetail.Description);
+		byte[] byteTeksAfterBuy = Encoding.UTF8.GetBytes(_eventDetail.AfterBuyDescription);
+		byte[] byteTeksFormTemplate = Encoding.UTF8.GetBytes(_eventDetail.FormTemplate);
+		_eventDetail.OpenRegistrationDate = (_dateOpenRegistration!.Value.Date + _timeOpenRegistration) ?? _eventDetail.OpenRegistrationDate;
+		_eventDetail.CloseRegistrationDate = (_dateCloseRegistration!.Value.Date + _timeCloseRegistration) ?? _eventDetail.CloseRegistrationDate;
+
+		PutEvent putEvent = new()
+		{
+			Title = _eventDetail.Title,
+			Description = Convert.ToBase64String(byteTeksDescription),
+			AfterBuyDescription = Convert.ToBase64String(byteTeksAfterBuy),
+			FormTemplate = Convert.ToBase64String(byteTeksFormTemplate),
+			IsRegistrationOpen = _eventDetail.IsRegistrationOpen,
+			OpenRegistrationDate = _eventDetail.OpenRegistrationDate,
+			CloseRegistrationDate = _eventDetail.CloseRegistrationDate,
+			BankAccountNumber = _eventDetail.BankAccountNumber,
+			BankAccountName = _eventDetail.BankAccountName,
+			IsDeleted = _eventDetail.IsDeleted
+		};
+		using (HttpResponseMessage response = await client.PutAsJsonAsync<PutEvent>($"/api/event/{_eventDetail.EventId}", putEvent))
+		{
+			if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
+			{
+			}
+			else
+			{
+				ProblemDetails? problemDetails = (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
+				Snackbar.Add($"[{problemDetails.Title}] {problemDetails.Errors[0].Reason}", Severity.Error, option =>
+				{
+					option.DuplicatesBehavior = SnackbarDuplicatesBehavior.Allow;
+				});
+			}
+		}
+
+		_overlayVisible = false;
+	}
+
 	private async Task SubmitEventEdit(string eventId)
 	{
+		if (_enableEditPoster == false)
+		{
+			await SubmitEventEditNoPosterAsync(eventId);
+
+			_overlayVisible = true;
+			await RefreshCardEvent();
+			_editEventPosterFiles.Clear();
+			_eventDetail = new EventDetail();
+			_overlayVisible = false;
+			_editDialogOpen = false;
+			return;
+		}
+
 		_overlayVisible = true;
 
 		HttpClient client = HttpClientFactory.CreateClient("backend");
@@ -380,16 +503,24 @@
 			BankAccountName = _eventDetail.BankAccountName,
 			IsDeleted = _eventDetail.IsDeleted
 		};
-		using (HttpResponseMessage responsePosterPost = await client.PutAsJsonAsync<PutEvent>($"/api/event/{_eventDetail.EventId}", putEvent))
+		using (HttpResponseMessage response = await client.PutAsJsonAsync<PutEvent>($"/api/event/{_eventDetail.EventId}", putEvent))
 		{
-			if (responsePosterPost.StatusCode == System.Net.HttpStatusCode.NoContent)
+			if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
 			{
+			}
+			else
+			{
+				ProblemDetails? problemDetails = (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
+				Snackbar.Add($"[{problemDetails.Title}] {problemDetails.Errors[0].Reason}", Severity.Error, option =>
+				{
+					option.DuplicatesBehavior = SnackbarDuplicatesBehavior.Allow;
+				});
 			}
 		}
 
 
 		await RefreshCardEvent();
-		_editEventPosterFiles = [];
+		_editEventPosterFiles.Clear();
 		_eventDetail = new EventDetail();
 		_editDialogOpen = false;
 		_overlayVisible = false;
@@ -456,6 +587,11 @@
 	private CardEvent _newEvent = new();
 	private List<IBrowserFile> _posterFiles = [];
 
+	private TimeSpan? _newTimeOpenRegistration = DateTime.Now.TimeOfDay;
+	private DateTime? _newDateOpenRegistration = DateTime.Now;
+	private TimeSpan? _newTimeCloseRegistration = DateTime.Now.AddMinutes(1).TimeOfDay;
+	private DateTime? _newDateCloseRegistration = DateTime.UtcNow;
+
 	private void RemovePoster(string? fileName)
 	{
 		IBrowserFile? removeFile = _posterFiles.Find(file => file.Name == fileName);
@@ -512,6 +648,11 @@
 
 		byte[] byteTeks = Encoding.UTF8.GetBytes(_newEvent.Description);
 		_newEvent.Description = Convert.ToBase64String(byteTeks);
+		byteTeks = Encoding.UTF8.GetBytes(_newEvent.AfterBuyDescription);
+		_newEvent.AfterBuyDescription = Convert.ToBase64String(byteTeks);
+
+		_newEvent.OpenRegistrationDate = (_newDateOpenRegistration!.Value.Date + _newTimeOpenRegistration) ?? DateTime.Now;
+		_newEvent.CloseRegistrationDate = (_newDateCloseRegistration!.Value.Date + _newTimeCloseRegistration) ?? DateTime.Now.AddMinutes(1);
 
 		string jsonPoster = JsonSerializer.Serialize<List<Poster>>(_newEvent.Posters);
 		using (StringContent stringContent = new StringContent(
@@ -519,6 +660,12 @@
 		{
 		  "title": "{{_newEvent.Title}}",
 		  "description": "{{_newEvent.Description}}",
+		  "afterBuyDescription": "{{_newEvent.AfterBuyDescription}}",
+		  "isRegistrationOpen": {{_newEvent.IsRegistrationOpen.ToString().ToLowerInvariant()}},
+		  "openRegistrationDate": "{{_newEvent.OpenRegistrationDate}}",
+		  "closeRegistrationDate": "{{_newEvent.OpenRegistrationDate}}",
+		  "bankAccountNumber": "",
+		  "bankAccountName": "",
 		  "posters": {{jsonPoster}}
 		}
 		""", System.Text.Encoding.UTF8, "application/json"))
@@ -529,6 +676,14 @@
 				{
 					_posterFiles = [];
 					_newEvent = new CardEvent();
+				}
+				else
+				{
+					ProblemDetails? problemDetails = (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
+					Snackbar.Add($"[{problemDetails.Title}] {problemDetails.Errors[0].Reason}", Severity.Error, option =>
+					{
+						option.DuplicatesBehavior = SnackbarDuplicatesBehavior.Allow;
+					});
 				}
 			}
 		}
@@ -562,11 +717,34 @@
 	#endregion
 
 	#region support class or record
+	public class ProblemDetails
+	{
+		public int Status { get; set; }
+		public string Title { get; set; } = string.Empty;
+		public string Detail { get; set; } = string.Empty;
+		public string Instance { get; set; } = string.Empty;
+		public Uri Type { get; set; } = new Uri("about:blank");
+		public string TraceId { get; set; } = string.Empty;
+		public Error[] Errors { get; set; } = [];
+	}
+
+	public class Error
+	{
+		public string Name { get; set; } = string.Empty;
+		public string Reason { get; set; } = string.Empty;
+		public string Code { get; set; } = string.Empty;
+		public string Severity { get; set; } = string.Empty;
+	}
+
 	public class CardEvent
 	{
 		public string EventId { get; set; } = string.Empty;
 		public string Title { get; set; } = string.Empty;
 		public string Description { get; set; } = string.Empty;
+		public string AfterBuyDescription { get; set; } = string.Empty;
+		public bool IsRegistrationOpen { get; set; }
+		public DateTime OpenRegistrationDate { get; set; }
+		public DateTime CloseRegistrationDate { get; set; }
 		public List<Poster> Posters { get; set; } = [];
 	}
 
@@ -694,4 +872,5 @@
 		_jwtExpiredTime = DateTimeOffset.FromUnixTimeSeconds(expSecond).UtcDateTime;
 	}
 	#endregion
+
 }
