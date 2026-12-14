@@ -1,5 +1,4 @@
-﻿using System.Net.Sockets;
-using FluentResults;
+﻿using FluentResults;
 using FluentValidation;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
@@ -42,6 +41,7 @@ namespace WebServer.Features.Paymentso.CreateOrder
                 Result<PaymentGatewayCreateResponse> createPaymentResult = await CreatePaymentAsync(paymentGateway, paymentMethod, baseAddress, amountDue, orderId, category, customerEmail);
                 if (createPaymentResult.IsFailed)
                 {
+                    _logger.LogError(createPaymentResult.Errors[0].Message);
                     await CancelOrderAsync(dbContext, orderId);
                     return;
                 }
@@ -49,6 +49,7 @@ namespace WebServer.Features.Paymentso.CreateOrder
                 Result commitResult = await CommitOrderAsync(paymentGateway, paymentMethod, createPaymentResult.Value, dbContext, orderId, ticketId, amountDue, pgTotalFee);
                 if (commitResult.IsFailed)
                 {
+                    _logger.LogError(commitResult.Errors[0].Message);
                     dbContext.ChangeTracker.Clear();
                     await CancelOrderAsync(dbContext, orderId);
                     return;

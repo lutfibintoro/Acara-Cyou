@@ -49,7 +49,7 @@ namespace WebServer.Infrastructures.Payments.CreatePayment
             requestBody.Add("signatureVersion", "2");
 
             var client = _httpClientFactory.CreateClient(ApplicationHttpClient.ConstantHttpName.DuitkuPG);
-            using (HttpResponseMessage response = await client.PostAsJsonAsync<Dictionary<string, object>>("/v2/inquiry", requestBody, ct))
+            using (HttpResponseMessage response = await client.PostAsJsonAsync<Dictionary<string, object>>("v2/inquiry", requestBody, ct))
             {
                 if (response.StatusCode == System.Net.HttpStatusCode.OK)
                 {

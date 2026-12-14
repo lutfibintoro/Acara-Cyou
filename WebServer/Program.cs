@@ -2,6 +2,7 @@ using System.Diagnostics;
 using FastEndpoints;
 using FastEndpoints.OpenApi;
 using FluentValidation;
+using Hangfire;
 using Microsoft.AspNetCore.WebUtilities;
 using Scalar.AspNetCore;
 using WebServer.Extensions;
@@ -17,7 +18,7 @@ namespace WebServer
         public static void Main(string[] args)
         {
             WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
-
+            
             // Add services to the container.
             builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));
             builder.Services.AddHttpContextAccessor();

@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 using WebServer.Infrastructures.Data;
 using WebServer.Infrastructures.Data.Entities;
 using WebServer.Infrastructures.ResultError;
-using WebServer.Shared.Payments.CreatePayment;
 
 namespace WebServer.Features.Paymentso.CreateOrder
 {
