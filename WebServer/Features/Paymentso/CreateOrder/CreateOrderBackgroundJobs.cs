@@ -1,6 +1,7 @@
 ﻿using FluentResults;
 using FluentValidation;
 using Hangfire;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using WebServer.Infrastructures.Data;
 using WebServer.Infrastructures.Data.Entities;
@@ -27,8 +28,10 @@ namespace WebServer.Features.Paymentso.CreateOrder
             _indonesiaTimeNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, wibZone);
         }
 
-        public async Task CreatePendingPayment(PaymentMethod paymentMethod, string category, string customerEmail, string baseAddress, Guid paymentGatewayId, Guid orderId, Guid ticketId, decimal amountDue, decimal pgTotalFee)
+        public async Task CreatePendingPayment(Guid paymentMethodId, string category, string customerEmail, string baseAddress, Guid paymentGatewayId, Guid orderId, Guid ticketId, decimal amountDue, decimal pgTotalFee)
         {
+            PaymentMethod paymentMethod = await LoadPaymentMethodAsync(paymentMethodId);
+
             await using (AsyncServiceScope scope = _scopeFactory.CreateAsyncScope())
             {
                 IServiceProvider provider = scope.ServiceProvider;
@@ -41,7 +44,6 @@ namespace WebServer.Features.Paymentso.CreateOrder
                 Result<PaymentGatewayCreateResponse> createPaymentResult = await CreatePaymentAsync(paymentGateway, paymentMethod, baseAddress, amountDue, orderId, category, customerEmail);
                 if (createPaymentResult.IsFailed)
                 {
-                    _logger.LogError(createPaymentResult.Errors[0].Message);
                     await CancelOrderAsync(dbContext, orderId);
                     return;
                 }
@@ -49,7 +51,6 @@ namespace WebServer.Features.Paymentso.CreateOrder
                 Result commitResult = await CommitOrderAsync(paymentGateway, paymentMethod, createPaymentResult.Value, dbContext, orderId, ticketId, amountDue, pgTotalFee);
                 if (commitResult.IsFailed)
                 {
-                    _logger.LogError(commitResult.Errors[0].Message);
                     dbContext.ChangeTracker.Clear();
                     await CancelOrderAsync(dbContext, orderId);
                     return;
@@ -120,6 +121,25 @@ namespace WebServer.Features.Paymentso.CreateOrder
                 }
             }
         }
+
+        #region load used entities
+        private async Task<PaymentMethod> LoadPaymentMethodAsync(Guid paymentMethodId)
+        {
+            await using (AsyncServiceScope scope = _scopeFactory.CreateAsyncScope())
+            {
+                IServiceProvider provider = scope.ServiceProvider;
+                AcaraCyouDbContext dbContext = provider.GetService<AcaraCyouDbContext>()!;
+
+                PaymentMethod myPaymentMethod = await dbContext.PaymentMethod
+                    .AsNoTracking()
+                    .Where(dbPaymentMethod => dbPaymentMethod.Id == paymentMethodId)
+                    .Include(dbPaymentMethod => dbPaymentMethod.PaymentGateway)
+                    .FirstAsync();
+
+                return myPaymentMethod;
+            }
+        }
+        #endregion
 
         #region payment
         private async Task<Result<PaymentGatewayCreateResponse>> CreatePaymentAsync(PaymentGateway paymentGateway, PaymentMethod paymentMethod, string baseAddress, decimal amountDue, Guid orderId, string category, string customerEmail)

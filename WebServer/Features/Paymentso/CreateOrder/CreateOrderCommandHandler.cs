@@ -88,7 +88,7 @@ namespace WebServer.Features.Paymentso.CreateOrder
 
             HttpContext httpContext = _contextAccessor.HttpContext!;
             string baseAddress = $"{httpContext.Request.Scheme}://{httpContext.Request.Host}";
-            _backgroundJobClient.Enqueue<CreateOrderBackgroundJobs>(x => x.CreatePendingPayment(myPaymentMethod, myTicket.Category, request.UserEmailAddress, baseAddress, request.PaymentGatewayId, createHangingOrderResult.Value, request.TicketId, amountDue, pgTotalFee));
+            _backgroundJobClient.Enqueue<CreateOrderBackgroundJobs>(x => x.CreatePendingPayment(myPaymentMethod.Id, myTicket.Category, request.UserEmailAddress, baseAddress, request.PaymentGatewayId, createHangingOrderResult.Value, request.TicketId, amountDue, pgTotalFee));
             return Result.Ok(new CreateOrderResponse() { OrderId = createHangingOrderResult.Value });
         }
 
