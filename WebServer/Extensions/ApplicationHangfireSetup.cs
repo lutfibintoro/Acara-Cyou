@@ -10,12 +10,7 @@ namespace WebServer.Extensions
                 .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
                 .UseSimpleAssemblyNameTypeSerializer()
                 .UseRecommendedSerializerSettings()
-                .UseInMemoryStorage()
-                .UseSerializerSettings(new Newtonsoft.Json.JsonSerializerSettings()
-                {
-                    ReferenceLoopHandling = Newtonsoft.Json.ReferenceLoopHandling.Ignore,
-                    NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore
-                }));
+                .UseInMemoryStorage());
 
             services.AddHangfireServer();
 
