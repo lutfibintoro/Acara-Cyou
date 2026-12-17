@@ -1,4 +1,5 @@
-﻿using FluentResults;
+﻿using System.Text.Json.Nodes;
+using FluentResults;
 using WebServer.Extensions;
 using WebServer.Infrastructures.ResultError;
 using WebServer.Shared.Notifications.SendTransactionalNotification;
@@ -46,8 +47,8 @@ namespace WebServer.Infrastructures.Notifications.SendTransactionalNotification
                     return Result.Ok(new NotificationSendResponse());
                 }
 
-                string jsonStringResponse = await response.Content.ReadAsStringAsync(ct);
-                ThirdPartError<string> responseError = new("email notification", "duitku", $"{jsonStringResponse}", FluentValidation.Severity.Error);
+                JsonNode jsonResponse = (await response.Content.ReadFromJsonAsync<JsonNode>(ct))!;
+                ThirdPartError<JsonNode> responseError = new("email notification", jsonResponse, null, FluentValidation.Severity.Error);
                 return Result.Fail<NotificationSendResponse>(responseError);
             }
         }
