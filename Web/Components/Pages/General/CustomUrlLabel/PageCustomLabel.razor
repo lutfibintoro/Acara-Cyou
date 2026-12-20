@@ -212,6 +212,11 @@
 				});
 				return;
 			}
+			else if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+			{
+				await ChallengeUnAuthenticatedAsync();
+				return;
+			}
 
 			Event = (await response.Content.ReadFromJsonAsync<EventPage>())!;
 		}
