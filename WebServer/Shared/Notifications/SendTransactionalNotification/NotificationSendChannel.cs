@@ -2,6 +2,7 @@
 {
     public enum NotificationSendChannel
     {
-        Email
+        Email,
+        MailjetEmail
     }
 }

@@ -4,7 +4,6 @@ using FluentValidation;
 using Hangfire;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using QRCoder;
 using WebServer.Infrastructures.Data;
 using WebServer.Infrastructures.Data.Entities;
 using WebServer.Infrastructures.ResultError;
@@ -66,6 +65,7 @@ namespace WebServer.Features.Paymentso.StatusOrderById
                         .Any(dbOrderItem => dbOrderItem.OrderId == request.OrderId))
                     .Select(dbTicketCategory => new TicketCategory()
                     {
+                        Id = dbTicketCategory.Id,
                         Category = dbTicketCategory.Category,
                         ParticipantNotice = dbTicketCategory.ParticipantNotice,
                         PriceOne = dbTicketCategory.PriceOne
@@ -77,6 +77,7 @@ namespace WebServer.Features.Paymentso.StatusOrderById
                     .Where(dbUser => dbUser.Id == request.UserId)
                     .Select(dbUser => new AcaraCyouUser()
                     {
+                        Id = dbUser.Id,
                         Email = dbUser.Email,
                         UserName = dbUser.UserName
                     })
@@ -84,14 +85,15 @@ namespace WebServer.Features.Paymentso.StatusOrderById
 
                 Guid orderId = myOrder.Id;
                 string senderEmail = _configuration["ApplicationEmail:Brevo:TicketSendersAddress"]!;
+                string qrString = $"{myUser.Id}+{myOrder.Id}+{myTicketCategory.Id}";
                 string senderName = $"registrasi {myEvent.Title}";
                 string subject = $"tiket {myTicketCategory.Category}";
-                string htmlContent = CreateHtmlContent(myOrder, myTicketCategory, myUser, myEvent);
+                string htmlContent = CreateHtmlContent(qrString, myOrder, myTicketCategory, myUser, myEvent);
                 List<(string email, string name)> receiver =
                 [
                     (myUser.Email!, myUser.UserName!)
                 ];
-                _backgroundJobClient.Enqueue<StatusOrderByIdBackgroundJob>(bj => bj.SendEmailAndUpdateStatusAsync(orderId, senderEmail, senderName, receiver, subject, htmlContent));
+                _backgroundJobClient.Enqueue<StatusOrderByIdBackgroundJob>(bj => bj.SendEmailAndUpdateStatusAsync(qrString, orderId, senderEmail, senderName, receiver, subject, htmlContent));
             }
 
             return Result.Ok(new StatusOrderByIdResponse()
@@ -111,13 +113,8 @@ namespace WebServer.Features.Paymentso.StatusOrderById
         }
 
         #region html content
-        private static string CreateHtmlContent(Order myOrder, TicketCategory myTicketCategory, AcaraCyouUser myUser, Infrastructures.Data.Entities.Event myEvent)
+        private static string CreateHtmlContent(string qrString, Order myOrder, TicketCategory myTicketCategory, AcaraCyouUser myUser, Infrastructures.Data.Entities.Event myEvent)
         {
-            string qrString = $"{myUser.Id}+{myOrder.Id}+{myTicketCategory.Id}";
-
-            byte[] pngBytes = PngByteQRCodeHelper.GetQRCode(qrString, QRCodeGenerator.ECCLevel.H, 10);
-            string pngBase64 = Convert.ToBase64String(pngBytes);
-
             return $$"""
                 <html>
                 <head></head>
@@ -169,7 +166,7 @@ namespace WebServer.Features.Paymentso.StatusOrderById
                                 </tr>
                                 <tr style="border-bottom: 1px solid #eeeeee;">
                                   <td style="color: #666666;">Kategori Tiket</td>
-                                  <td style="text-align: right; font-weight: bold;">[{{myTicketCategory.Category}}}]</td>
+                                  <td style="text-align: right; font-weight: bold;">[{{myTicketCategory.Category}}]</td>
                                 </tr>
                                 <tr style="border-bottom: 1px solid #eeeeee;">
                                   <td style="color: #666666;">Harga Tiket</td>
@@ -205,7 +202,7 @@ namespace WebServer.Features.Paymentso.StatusOrderById
                                     </p>
 
                                     <!-- Gambar QR Code Base64 -->
-                                    <img src="data:image/png;base64,{{pngBase64}}" alt="QR Code E-Ticket" width="180" height="180" style="display: block; margin: 0 auto 12px auto; border: 1px solid #e2e8f0; padding: 6px; background: #ffffff;" />
+                                    <img src="cid:{{qrString}}" alt="QR Code E-Ticket" width="180" height="180" style="display: block; margin: 0 auto 12px auto; border: 1px solid #e2e8f0; padding: 6px; background: #ffffff;" />
 
                                     <!-- String isi dari QR Code -->
                                     <p style="margin: 0; font-family: 'Courier New', Courier, monospace; font-size: 13px; font-weight: bold; color: #333333; background-color: #f1f5f9; display: inline-block; padding: 6px 12px; border-radius: 4px;">

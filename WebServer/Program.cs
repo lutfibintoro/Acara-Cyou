@@ -38,6 +38,7 @@ namespace WebServer
             // sementara.
             builder.Services.AddSingleton<IPaymentGatewayCreate, DuitkuPaymentGatewayCreate>();
             builder.Services.AddSingleton<INotificationSend, EmailNotificationSend>();
+            builder.Services.AddSingleton<INotificationSend, MailjetEmailNotificationSend>();
 
 
 

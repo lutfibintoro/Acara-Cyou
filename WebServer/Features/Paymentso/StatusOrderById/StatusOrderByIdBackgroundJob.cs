@@ -1,6 +1,7 @@
 ﻿using FluentResults;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
+using QRCoder;
 using WebServer.Infrastructures.Data;
 using WebServer.Infrastructures.Data.Entities;
 using WebServer.Shared.Notifications.SendTransactionalNotification;
@@ -22,10 +23,10 @@ namespace WebServer.Features.Paymentso.StatusOrderById
             _backgroundJobClient = backgroundJobClient;
         }
 
-        public async Task SendEmailAndUpdateStatusAsync(Guid orderId, string senderEmail, string senderName, List<(string email, string name)> receiver, string subject, string htmlContent)
+        public async Task SendEmailAndUpdateStatusAsync(string qrString, Guid orderId, string senderEmail, string senderName, List<(string email, string name)> receiver, string subject, string htmlContent)
         {
             INotificationSend notificationSend = _notificationSend
-                .Where(ns => ns.NotificationSendChannel == NotificationSendChannel.Email)
+                .Where(ns => ns.NotificationSendChannel == NotificationSendChannel.MailjetEmail)
                 .First();
 
             NotificationSendRequest notificationSendRequest = new();
@@ -38,12 +39,13 @@ namespace WebServer.Features.Paymentso.StatusOrderById
             })];
             notificationSendRequest.Subject = subject;
             notificationSendRequest.HtmlContent = htmlContent;
+            notificationSendRequest.FileInfo = Base64QrStringFileInfo(qrString);
 
             Result<NotificationSendResponse> sendResult = await notificationSend.SendMessageAsync(notificationSendRequest, default);
             if (sendResult.IsFailed)
             {
                 _backgroundJobClient.Schedule<StatusOrderByIdBackgroundJob>(
-                    bj => bj.DelayedSendEmailAndUpdateStatusAsync(orderId, senderEmail, senderName, receiver, subject, htmlContent),
+                    bj => bj.DelayedSendEmailAndUpdateStatusAsync(qrString, orderId, senderEmail, senderName, receiver, subject, htmlContent),
                     TimeSpan.FromHours(2));
                 return;
             }
@@ -79,10 +81,10 @@ namespace WebServer.Features.Paymentso.StatusOrderById
             }
         }
 
-        public async Task DelayedSendEmailAndUpdateStatusAsync(Guid orderId, string senderEmail, string senderName, List<(string email, string name)> receiver, string subject, string htmlContent)
+        public async Task DelayedSendEmailAndUpdateStatusAsync(string qrString, Guid orderId, string senderEmail, string senderName, List<(string email, string name)> receiver, string subject, string htmlContent)
         {
             INotificationSend notificationSend = _notificationSend
-                .Where(ns => ns.NotificationSendChannel == NotificationSendChannel.Email)
+                .Where(ns => ns.NotificationSendChannel == NotificationSendChannel.MailjetEmail)
                 .First();
 
             NotificationSendRequest notificationSendRequest = new();
@@ -95,6 +97,7 @@ namespace WebServer.Features.Paymentso.StatusOrderById
             })];
             notificationSendRequest.Subject = subject;
             notificationSendRequest.HtmlContent = htmlContent;
+            notificationSendRequest.FileInfo = Base64QrStringFileInfo(qrString);
 
             await using (AsyncServiceScope scope = _serviceScopeFactory.CreateAsyncScope())
             {
@@ -112,7 +115,7 @@ namespace WebServer.Features.Paymentso.StatusOrderById
                 if (sendResult.IsFailed)
                 {
                     _backgroundJobClient.Schedule<StatusOrderByIdBackgroundJob>(
-                        bj => bj.DelayedSendEmailAndUpdateStatusAsync(orderId, senderEmail, senderName, receiver, subject, htmlContent),
+                        bj => bj.DelayedSendEmailAndUpdateStatusAsync(qrString, orderId, senderEmail, senderName, receiver, subject, htmlContent),
                         TimeSpan.FromHours(2));
                     return;
                 }
@@ -135,5 +138,21 @@ namespace WebServer.Features.Paymentso.StatusOrderById
                 }
             }
         }
+
+        #region
+        private static Shared.Notifications.SendTransactionalNotification.FileInfo Base64QrStringFileInfo(string qrString)
+        {
+            byte[] pngBytes = PngByteQRCodeHelper.GetQRCode(qrString, QRCodeGenerator.ECCLevel.H, 10);
+            string base64QrString = Convert.ToBase64String(pngBytes);
+
+            return new Shared.Notifications.SendTransactionalNotification.FileInfo()
+            {
+                ContentType = "image/png",
+                Base64Content = base64QrString,
+                ContentID = qrString,
+                Filename = $"{qrString}.png"
+            };
+        }
+        #endregion
     }
 }
