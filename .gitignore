@@ -6,6 +6,7 @@
 # google login secrets and env
 WebServer/client_secret_754540576071-vk57uhgrpjnmoq0thmj68o987oqg86au.apps.googleusercontent.com.json
 WebServer/appsettings.json
+WebServer/WebServer.http
 
 # User-specific files
 *.rsuser
