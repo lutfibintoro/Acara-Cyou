@@ -588,7 +588,7 @@
 	private List<IBrowserFile> _posterFiles = [];
 
 	private TimeSpan? _newTimeOpenRegistration = DateTime.Now.TimeOfDay;
-	private DateTime? _newDateOpenRegistration = DateTime.Now;
+	private DateTime? _newDateOpenRegistration = DateTime.UtcNow;
 	private TimeSpan? _newTimeCloseRegistration = DateTime.Now.AddMinutes(1).TimeOfDay;
 	private DateTime? _newDateCloseRegistration = DateTime.UtcNow;
 
@@ -654,39 +654,34 @@
 		_newEvent.OpenRegistrationDate = (_newDateOpenRegistration!.Value.Date + _newTimeOpenRegistration) ?? DateTime.Now;
 		_newEvent.CloseRegistrationDate = (_newDateCloseRegistration!.Value.Date + _newTimeCloseRegistration) ?? DateTime.Now.AddMinutes(1);
 
-		string jsonPoster = JsonSerializer.Serialize<List<Poster>>(_newEvent.Posters);
-		using (StringContent stringContent = new StringContent(
-		$$"""
+		EventFullDto eventFullDto = new()
 		{
-		  "title": "{{_newEvent.Title}}",
-		  "description": "{{_newEvent.Description}}",
-		  "afterBuyDescription": "{{_newEvent.AfterBuyDescription}}",
-		  "isRegistrationOpen": {{_newEvent.IsRegistrationOpen.ToString().ToLowerInvariant()}},
-		  "openRegistrationDate": "{{_newEvent.OpenRegistrationDate}}",
-		  "closeRegistrationDate": "{{_newEvent.OpenRegistrationDate}}",
-		  "bankAccountNumber": "",
-		  "bankAccountName": "",
-		  "posters": {{jsonPoster}}
-		}
-		""", System.Text.Encoding.UTF8, "application/json"))
+			Title = _newEvent.Title,
+			Description = _newEvent.Description,
+			AfterBuyDescription = _newEvent.AfterBuyDescription,
+			IsRegistrationOpen = _newEvent.IsRegistrationOpen,
+			OpenRegistrationDate = _newEvent.OpenRegistrationDate,
+			CloseRegistrationDate = _newEvent.CloseRegistrationDate,
+			Posters = _newEvent.Posters
+		};
+
+		using (HttpResponseMessage response = await client.PostAsJsonAsync<EventFullDto>("/api/event/full", eventFullDto))
 		{
-			using (HttpResponseMessage response = await client.PostAsync("/api/event", stringContent))
+			if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
 			{
-				if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
+				_posterFiles = [];
+				_newEvent = new CardEvent();
+			}
+			else
+			{
+				ProblemDetails? problemDetails = (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
+				Snackbar.Add($"[{problemDetails.Title}] {problemDetails.Errors[0].Reason}", Severity.Error, option =>
 				{
-					_posterFiles = [];
-					_newEvent = new CardEvent();
-				}
-				else
-				{
-					ProblemDetails? problemDetails = (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
-					Snackbar.Add($"[{problemDetails.Title}] {problemDetails.Errors[0].Reason}", Severity.Error, option =>
-					{
-						option.DuplicatesBehavior = SnackbarDuplicatesBehavior.Allow;
-					});
-				}
+					option.DuplicatesBehavior = SnackbarDuplicatesBehavior.Allow;
+				});
 			}
 		}
+		
 
 		_overlayVisible = false;
 		_newEventDialogVisible = false;
@@ -745,6 +740,19 @@
 		public bool IsRegistrationOpen { get; set; }
 		public DateTime OpenRegistrationDate { get; set; }
 		public DateTime CloseRegistrationDate { get; set; }
+		public List<Poster> Posters { get; set; } = [];
+	}
+
+	public class EventFullDto
+	{
+		public string Title { get; set; } = string.Empty;
+		public string Description { get; set; } = string.Empty;
+		public string AfterBuyDescription { get; set; } = string.Empty;
+		public bool IsRegistrationOpen { get; set; }
+		public DateTime OpenRegistrationDate { get; set; }
+		public DateTime CloseRegistrationDate { get; set; }
+		public string BankAccountNumber { get; set; } = string.Empty;
+		public string BankAccountName { get; set; } = string.Empty;
 		public List<Poster> Posters { get; set; } = [];
 	}
 
