@@ -44,7 +44,7 @@ namespace WebServer.Features.Paymentso.CreateOrder
                 Result<PaymentGatewayCreateResponse> createPaymentResult = await CreatePaymentAsync(paymentGateway, paymentMethod, baseAddress, amountDue, orderId, category, customerEmail);
                 if (createPaymentResult.IsFailed)
                 {
-                    await CancelOrderAsync(dbContext, orderId);
+                    await CancelOrderAsync(dbContext, orderId, ticketId);
                     return;
                 }
 
@@ -52,7 +52,7 @@ namespace WebServer.Features.Paymentso.CreateOrder
                 if (commitResult.IsFailed)
                 {
                     dbContext.ChangeTracker.Clear();
-                    await CancelOrderAsync(dbContext, orderId);
+                    await CancelOrderAsync(dbContext, orderId, ticketId);
                     return;
                 }
 
@@ -236,11 +236,25 @@ namespace WebServer.Features.Paymentso.CreateOrder
             //return Result.Fail(concurrenResultError);
         }
 
-        private static async Task<Result> CancelOrderAsync(AcaraCyouDbContext dbContext, Guid orderId)
+        private static async Task<Result> CancelOrderAsync(AcaraCyouDbContext dbContext, Guid orderId, Guid ticketId)
         {
+            TicketCategory myTicket = await dbContext.TicketCategory
+                .AsNoTracking()
+                .Where(dbTicket => dbTicket.Id == ticketId)
+                .FirstAsync();
+
             Order? order = await dbContext.Order
                 .Where(dbOrder => dbOrder.Id == orderId)
                 .FirstOrDefaultAsync();
+
+            var orderItem = new OrderItem()
+            {
+                TicketCategoryId = ticketId,
+                OrderId = orderId,
+                Quantity = 1,
+                PriceOne = myTicket.PriceOne
+            };
+            dbContext.OrderItem.Add(orderItem);
 
             if (order is null)
             {
