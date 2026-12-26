@@ -108,7 +108,10 @@ namespace WebServer.Features.Paymentso.StatusOrderById
                     OrderStatus.Pending => OrderStatusResponse.Pending,
                     OrderStatus.Cancelled => OrderStatusResponse.Cancelled,
                     _ => OrderStatusResponse.Cancelled
-                }
+                },
+                NamePJP = myOrder.Invoice?.PaymentDetail?.PgMethod ?? string.Empty,
+                DueAt = myOrder.Invoice?.DueAt ?? DateTime.MinValue,
+                AmountDue = (int)(myOrder.Invoice?.PaymentDetail?.PaidTotal ?? 0m)
             });
         }
 
