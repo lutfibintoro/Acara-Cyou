@@ -451,6 +451,7 @@ else
 			else if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
 			{
 				await ChallengeUnAuthenticatedAsync();
+				throw new OperationCanceledException("Sesi berakhir, mengalihkan ke halaman login.");
 			}
 			else
 			{
