@@ -1,13 +1,478 @@
-﻿@page "/e/{CustomUrlName}/payment"
+﻿@page "/e/{OrderId}/payment"
+@implements IAsyncDisposable
 @inject IApplicationNavigation AppNav
 @inject ILocalStorageService LocalStorageService
 @inject IHttpClientFactory HttpClientFactory
 @inject IClipboard Clipboard
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 @inject NavigationManager Navigation
 
-<h3>PendingPayment</h3>
+<PageTitle>payment - @OrderId</PageTitle>
 
-@code {
+<MudPaper Width="100%" Square="true" Outlined="false" Elevation="0" Class="shades transparent py-15">
+	<MudContainer MaxWidth="MaxWidth.Medium">
+		@if (_isStatusOrderLoaded)
+		{
+			<MudStack Spacing="4">
 
+				@* Header pembayaran *@
+				<MudStack AlignItems="AlignItems.Center" Spacing="1">
+					<MudIcon Icon="@Icons.Material.Filled.HourglassTop"
+							 Color="Color.Warning"
+							 Size="Size.Large" />
+
+					<MudText Typo="Typo.h5" Align="Align.Center" Class="fw-bold">
+						Menunggu Pembayaran
+					</MudText>
+
+					<MudText Typo="Typo.body2" Color="Color.Secondary" Align="Align.Center">
+						Silakan selesaikan pembayaran sebelum batas waktu berakhir.
+					</MudText>
+				</MudStack>
+
+				@* Informasi nominal *@
+				<MudPaper Outlined="true" Class="pa-5 rounded-lg">
+					<MudStack AlignItems="AlignItems.Center" Spacing="1">
+						<MudText Typo="Typo.body2" Color="Color.Secondary">
+							Total Pembayaran
+						</MudText>
+
+						<MudText Typo="Typo.h4" Color="Color.Primary" Class="fw-bold">
+							@_statusDto.AmountDue.ToString("C0", new System.Globalization.CultureInfo("id-ID"))
+						</MudText>
+					</MudStack>
+				</MudPaper>
+
+				@* Informasi pembayaran *@
+				<MudPaper Outlined="true" Class="pa-5 rounded-lg">
+					@if (!string.IsNullOrWhiteSpace(_statusDto.Va)
+						 && string.IsNullOrWhiteSpace(_statusDto.QrString))
+					{
+						<MudStack Spacing="3">
+							<MudText Typo="Typo.subtitle1" Align="Align.Center" Class="fw-bold">
+								Transfer Virtual Account
+							</MudText>
+
+							<MudDivider />
+
+							<MudStack Spacing="1">
+								<MudText Typo="Typo.body2" Color="Color.Secondary">
+									Bank / Penyedia Pembayaran
+								</MudText>
+
+								<MudText Typo="Typo.h6" Class="fw-bold">
+									@_statusDto.NamePJP
+								</MudText>
+							</MudStack>
+
+							<MudStack Spacing="1">
+								<MudText Typo="Typo.body2" Color="Color.Secondary">
+									Nomor Virtual Account
+								</MudText>
+
+								<MudStack Row="true" AlignItems="AlignItems.Center"
+										  Justify="Justify.SpaceBetween">
+									<MudText Typo="Typo.h6" Class="fw-bold"
+											 Style="letter-spacing: 1px; overflow-wrap:anywhere;">
+										@_statusDto.Va
+									</MudText>
+
+									<MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
+												   Color="Color.Primary"
+												   OnClick="CopyVaAsync"
+												   Title="Salin nomor VA" />
+								</MudStack>
+							</MudStack>
+						</MudStack>
+					}
+					else if (string.IsNullOrWhiteSpace(_statusDto.Va)
+							 && !string.IsNullOrWhiteSpace(_statusDto.QrString))
+					{
+						<MudStack AlignItems="AlignItems.Center" Spacing="3">
+							<MudText Typo="Typo.subtitle1" Class="fw-bold">
+								Scan QR Code
+							</MudText>
+
+							<MudDivider />
+
+							<MudImage Src="@GenerateQrImage(_statusDto.QrString)"
+									  Alt="QR Code Pembayaran"
+									  Width="280"
+									  ObjectFit="ObjectFit.Contain" />
+
+							<MudText Typo="Typo.body2" Color="Color.Secondary"
+									 Align="Align.Center">
+								Scan QR Code menggunakan aplikasi pembayaran yang mendukung QRIS.
+							</MudText>
+						</MudStack>
+					}
+					else
+					{
+						@* Loading hanya pada bagian informasi pembayaran *@
+						<MudStack AlignItems="AlignItems.Center" Spacing="3" Class="py-6">
+							<MudProgressCircular Indeterminate="true"
+												 Color="Color.Primary"
+												 Size="Size.Large" />
+
+							<MudText Typo="Typo.body1" Class="fw-medium">
+								Menyiapkan informasi pembayaran...
+							</MudText>
+
+							<MudText Typo="Typo.caption" Color="Color.Secondary">
+								Mohon tunggu, informasi pembayaran sedang diproses.
+							</MudText>
+						</MudStack>
+					}
+				</MudPaper>
+
+				@* Batas waktu pembayaran *@
+				<MudPaper Outlined="true" Class="pa-4 rounded-lg">
+					<MudStack Row="true" AlignItems="AlignItems.Center"
+							  Justify="Justify.SpaceBetween">
+						<MudStack Spacing="1">
+							<MudText Typo="Typo.body2" Color="Color.Secondary">
+								Batas Waktu Pembayaran
+							</MudText>
+
+							<MudText Typo="Typo.subtitle1" Class="fw-bold">
+								@_statusDto.DueAt.ToString("dd MMMM yyyy HH:mm", new System.Globalization.CultureInfo("id-ID"))
+							</MudText>
+						</MudStack>
+
+						<MudIcon Icon="@Icons.Material.Filled.Schedule"
+								 Color="Color.Warning"
+								 Size="Size.Large" />
+					</MudStack>
+				</MudPaper>
+
+			</MudStack>
+		}
+		else
+		{
+			<MudStack AlignItems="AlignItems.Center" Spacing="3" Class="py-10">
+				<MudProgressCircular Indeterminate="true"
+									 Color="Color.Primary"
+									 Size="Size.Large" />
+
+				<MudText Typo="Typo.body1" Class="fw-medium">
+					Memuat informasi pesanan...
+				</MudText>
+
+				<MudText Typo="Typo.body2" Color="Color.Secondary">
+					Mohon tunggu sebentar.
+				</MudText>
+			</MudStack>
+		}
+	</MudContainer>
+</MudPaper>
+
+<MudDialog @bind-Visible="_cancelPaymentDialogVisible" Options="new DialogOptions()">
+	<TitleContent>
+		<MudText Typo="Typo.h6">Pembayaran Dibatalkan</MudText>
+	</TitleContent>
+	<DialogContent>
+		<MudText>Proses pembayaran telah dibatalkan sehingga pendaftaran belum selesai. Silakan lakukan pendaftaran ulang dan Anda dapat mencoba menggunakan metode pembayaran lain.</MudText>
+	</DialogContent>
+	<DialogActions>
+		<MudButton OnClick="() => AppNav.NavigateToForm(_statusDto.FormCustomUrl)" Color="Color.Primary">Ok</MudButton>
+	</DialogActions>
+</MudDialog>
+
+<MudOverlay Visible="_loading" DarkBackground="true" LockScroll="false" ZIndex="5000">
+	<MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+</MudOverlay>
+
+	@code {
+	[Parameter]
+	public string OrderId { get; set; } = string.Empty;
+
+	private DateTime _jwtExpiredTime = DateTime.MinValue + TimeSpan.FromHours(1);
+	private bool _loading = false;
+
+	protected override async Task OnInitializedAsync()
+	{
+		await base.OnInitializedAsync();
+
+		if (string.IsNullOrEmpty(OrderId) || string.IsNullOrWhiteSpace(OrderId))
+			AppNav.NavigateToPage();
+
+		_loading = true;
+
+		await StatusOrderLoadAsync();
+		_pollingCts = new CancellationTokenSource();
+		_pollingTask = StartPollingAsync(_pollingCts.Token);
+
+		_loading = false;
+	}
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (firstRender)
+		{
+			if (!await IsUserAuthenticated())
+			{
+				await ChallengeUnAuthenticatedAsync();
+				return;
+			}
+		}
+
+		if ((_jwtExpiredTime - TimeSpan.FromMinutes(1)) < DateTime.UtcNow)
+		{
+			if (!await IsUserAuthenticated())
+			{
+				await ChallengeUnAuthenticatedAsync();
+				return;
+			}
+		}
+	}
+
+	#region status order
+	private bool _isStatusOrderLoaded = false;
+	private bool _cancelPaymentDialogVisible = false;
+	private OrderStatusDto _statusDto = new();
+
+	public async Task StatusOrderLoadAsync()
+	{
+		string? jwt = await LocalStorageService.GetItemAsync<string>("jwt");
+		var client = HttpClientFactory.CreateClient("backend");
+		client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
+
+		using (HttpResponseMessage response = await client.GetAsync($"/api/payment/{OrderId}/status"))
+		{
+			if (response.StatusCode == System.Net.HttpStatusCode.OK)
+			{
+				_statusDto = (await response.Content.ReadFromJsonAsync<OrderStatusDto>())!;
+				_isStatusOrderLoaded = true;
+				if (_statusDto.OrderStatus == OrderStatus.Cancelled)
+				{
+					_cancelPaymentDialogVisible = true;
+					return;
+				}
+				if (_statusDto.OrderStatus == OrderStatus.Success)
+				{
+					AppNav.NavigateToSuccessRegistration(_statusDto.FormCustomUrl);
+					return;
+				}
+			}
+			else if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+			{
+				await ChallengeUnAuthenticatedAsync();
+				return;
+			}
+			else if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+			{
+				AppNav.NavigateToNotFound();
+				return;
+			}
+			else
+			{
+				ProblemDetails? problemDetails = (await response.Content.ReadFromJsonAsync<ProblemDetails>())!;
+				Snackbar.Add($"[{problemDetails.Title}] {problemDetails.Errors[0].Reason}", Severity.Warning, option =>
+				{
+					option.DuplicatesBehavior = SnackbarDuplicatesBehavior.Allow;
+				});
+				_isStatusOrderLoaded = false;
+				return;
+			}
+		}
+	}
+	#endregion
+
+	#region qr generator
+	private static string GenerateQrImage(string value)
+	{
+		byte[] pngBytes = PngByteQRCodeHelper.GetQRCode(value, QRCodeGenerator.ECCLevel.H, 10);
+		return $"data:image/png;base64,{Convert.ToBase64String(pngBytes)}";
+	}
+	#endregion
+
+	#region chatgpt logic
+	private CancellationTokenSource? _pollingCts;
+	private Task? _pollingTask;
+	private bool _disposed = false;
+
+	private async Task StartPollingAsync(CancellationToken cancellationToken)
+	{
+		using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+
+		try
+		{
+			while (await timer.WaitForNextTickAsync(cancellationToken))
+			{
+				cancellationToken.ThrowIfCancellationRequested();
+
+				await StatusOrderLoadAsync();
+				await InvokeAsync(StateHasChanged);
+
+				if (_disposed)
+					break;
+			}
+		}
+		catch (OperationCanceledException)
+			when (cancellationToken.IsCancellationRequested)
+		{
+			// Polling dihentikan karena komponen di-dispose.
+		}
+		catch (Exception)
+		{
+			// Catat error menggunakan ILogger jika diperlukan.
+			// Polling tetap berjalan pada interval berikutnya.
+		}
+	}
+
+	private async Task CopyVaAsync()
+	{
+		if (string.IsNullOrWhiteSpace(_statusDto.Va))
+			return;
+
+		await Clipboard.SetTextAsync(_statusDto.Va);
+		Snackbar.Add("VA berhasil disalin", Severity.Success, option =>
+		{
+			option.DuplicatesBehavior = SnackbarDuplicatesBehavior.Allow;
+		});
+	}
+	#endregion
+
+	#region support class and record
+	public class OrderStatusDto
+	{
+		public Guid OrderId { get; set; }
+		public string FormCustomUrl { get; set; } = string.Empty;
+		public string Va { get; set; } = string.Empty;
+		public string QrString { get; set; } = string.Empty;
+		public OrderStatus OrderStatus { get; set; }
+		public string NamePJP { get; set; } = string.Empty;
+		public DateTime DueAt { get; set; }
+		public int AmountDue { get; set; }
+	}
+
+	[JsonConverter(typeof(JsonStringEnumConverter))]
+	public enum OrderStatus
+	{
+		Success,
+		Pending,
+		Cancelled
+	}
+
+	public class ProblemDetails
+	{
+		public int Status { get; set; }
+		public string Title { get; set; } = string.Empty;
+		public string Detail { get; set; } = string.Empty;
+		public string Instance { get; set; } = string.Empty;
+		public Uri Type { get; set; } = new Uri("about:blank");
+		public string TraceId { get; set; } = string.Empty;
+		public Error[] Errors { get; set; } = [];
+	}
+
+	public class Error
+	{
+		public string Name { get; set; } = string.Empty;
+		public string Reason { get; set; } = string.Empty;
+		public string Code { get; set; } = string.Empty;
+		public string Severity { get; set; } = string.Empty;
+	}
+	#endregion
+
+	#region Authenticated User
+	private async Task<bool> IsUserAuthenticated()
+	{
+		string? refreshToken = await LocalStorageService.GetItemAsync<string>("refreshToken");
+		string? jwt = await LocalStorageService.GetItemAsync<string>("jwt");
+
+		if (string.IsNullOrEmpty(jwt) || string.IsNullOrEmpty(refreshToken))
+		{
+			return false;
+		}
+
+		if (await IsGetAuthenticateNoContentSuccessAsync(jwt))
+		{
+			SetJwtExpired(jwt);
+			return true;
+		}
+
+		string? newJwt = await PostRefreshTokenAsync(refreshToken);
+		if (newJwt is null)
+		{
+			return false;
+		}
+
+		await LocalStorageService.SetItemAsStringAsync("jwt", newJwt);
+		SetJwtExpired(newJwt);
+		return true;
+	}
+
+	private async Task ChallengeUnAuthenticatedAsync()
+	{
+		string returnUrl = Uri.EscapeDataString(Navigation.Uri);
+		AppNav.NavigateToChallenge(returnUrl);
+	}
+
+	private async Task<string?> PostRefreshTokenAsync(string refreshToken)
+	{
+		HttpClient client = HttpClientFactory.CreateClient("backend");
+		using (HttpResponseMessage response = await client.PostAsJsonAsync<RefreshTokenRequestDto>($"/api/google-login/refresh-token", new RefreshTokenRequestDto(refreshToken)))
+		{
+			if (response.StatusCode == System.Net.HttpStatusCode.OK)
+				return (await response.Content.ReadFromJsonAsync<RefreshTokenResponseDto>())!.JsonWebToken;
+			else
+				return null;
+		}
+	}
+
+	private async Task<bool> IsGetAuthenticateNoContentSuccessAsync(string jwt)
+	{
+		HttpClient client = HttpClientFactory.CreateClient("backend");
+		client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
+		using (HttpResponseMessage response = await client.GetAsync($"/api/no-content/authenticated"))
+		{
+			if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
+				return true;
+			else
+				return false;
+		}
+	}
+
+	public record RefreshTokenRequestDto(string RefreshToken);
+	public record RefreshTokenResponseDto(string JsonWebToken);
+	#endregion
+
+	#region Sets jwt expiration
+	private void SetJwtExpired(string jwt)
+	{
+		JwtSecurityTokenHandler handler = new JwtSecurityTokenHandler();
+		JwtSecurityToken jwtToken = handler.ReadJwtToken(jwt);
+		string expClaim = jwtToken.Claims.FirstOrDefault(cclaim => cclaim.Type == JwtRegisteredClaimNames.Exp)?.Value!;
+		long expSecond = long.Parse(expClaim);
+		_jwtExpiredTime = DateTimeOffset.FromUnixTimeSeconds(expSecond).UtcDateTime;
+	}
+	#endregion
+
+	public async ValueTask DisposeAsync()
+	{
+		if (_disposed)
+			return;
+
+		_disposed = true;
+
+		if (_pollingCts is not null)
+		{
+			await _pollingCts.CancelAsync();
+
+			if (_pollingTask is not null)
+			{
+				try
+				{
+					await _pollingTask;
+				}
+				catch (OperationCanceledException)
+				{
+				}
+			}
+
+			_pollingCts.Dispose();
+			_pollingCts = null;
+		}
+	}
 }

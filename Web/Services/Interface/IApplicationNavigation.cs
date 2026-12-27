@@ -4,6 +4,7 @@
     {
         public void NavigateToPayment(string orderId);
         public void NavigateToForm(string label);
+        public void NavigateToSuccessRegistration(string label);
         public void NavigateToNotFound();
         public void NavigateToUrl(string url);
         public void NavigateToFitur();

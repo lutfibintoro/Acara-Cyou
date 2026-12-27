@@ -16,6 +16,7 @@ namespace Web.Services
 
         public void NavigateToPayment(string orderId) => _navigation.NavigateTo($"/e/{orderId}/payment");
         public void NavigateToForm(string label) => _navigation.NavigateTo($"/e/{label}");
+        public void NavigateToSuccessRegistration(string label) => _navigation.NavigateTo($"/e/{label}/succed");
         public void NavigateToNotFound() => _navigation.NavigateTo("/not-found");
         public void NavigateToUrl(string url) => _navigation.NavigateTo(url);
         public void NavigateToFitur() => _navigation.NavigateTo($"{_ladingPageBaseAddress}/#fitur");
