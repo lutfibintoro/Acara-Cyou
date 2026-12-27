@@ -45,7 +45,7 @@ namespace WebServer.Features.Paymentso.StatusOrderById
                 return Result.Fail<StatusOrderByIdResponse>(forbiddenError);
             }
 
-            Infrastructures.Data.Entities.Event myEvent = await _dbContext.Event
+            Infrastructures.Data.Entities.Event? myEvent = await _dbContext.Event
                 .AsNoTracking()
                 .Where(dbEvent => dbEvent.TicketCategorys
                     .Any(dbTicketCategory => dbTicketCategory.OrderItems
@@ -55,7 +55,28 @@ namespace WebServer.Features.Paymentso.StatusOrderById
                     Title = dbEvent.Title,
                     FormCustomUrl = dbEvent.FormCustomUrl
                 })
-                .FirstAsync(cancellationToken);
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (myEvent is null)
+            {
+                return Result.Ok(new StatusOrderByIdResponse()
+                {
+                    OrderId = myOrder.Id,
+                    FormCustomUrl = myEvent?.FormCustomUrl ?? string.Empty,
+                    Va = myOrder.Invoice?.PaymentDetail?.Va ?? string.Empty,
+                    QrString = myOrder.Invoice?.PaymentDetail?.QrString ?? string.Empty,
+                    OrderStatus = myOrder.Status switch
+                    {
+                        OrderStatus.Success => OrderStatusResponse.Success,
+                        OrderStatus.Pending => OrderStatusResponse.Pending,
+                        OrderStatus.Cancelled => OrderStatusResponse.Cancelled,
+                        _ => OrderStatusResponse.Cancelled
+                    },
+                    NamePJP = myOrder.Invoice?.PaymentDetail?.PgMethod ?? string.Empty,
+                    DueAt = myOrder.Invoice?.DueAt ?? DateTime.MinValue,
+                    AmountDue = (int)(myOrder.Invoice?.PaymentDetail?.PaidTotal ?? 0m)
+                });
+            }
 
             if ((myOrder.IsEmailSend == false) && (myOrder.Status == OrderStatus.Success))
             {
